@@ -1,0 +1,49 @@
+name: Build APK from zip
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the repository
+        uses: actions/checkout@v4
+
+      - name: Unzip scroll-android.zip
+        run: |
+          mkdir -p src
+          unzip -q -o scroll-android.zip -d src
+          root=$(dirname "$(find src -maxdepth 3 -name settings.gradle | head -n 1)")
+          echo "Project root: $root"
+          if [ "$root" != "src" ]; then
+            cp -a "$root"/. src/
+          fi
+          ls -la src
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build the debug APK
+        working-directory: src
+        run: gradle assembleDebug --no-daemon
+
+      - name: Upload the APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Scroll-debug-apk
+          path: src/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
