@@ -15,11 +15,26 @@ jobs:
       - name: Get the repository
         uses: actions/checkout@v4
 
-      - name: Unzip scroll-android.zip
+      - name: Find and unzip the project
         run: |
+          zipfile=$(find . -maxdepth 2 -name "*.zip" -not -path "./.git/*" | head -n 1)
+          if [ -z "$zipfile" ]; then
+            echo "ERROR: No .zip file found in the repository."
+            echo "Upload scroll-android.zip to the main folder of the repository."
+            ls -la
+            exit 1
+          fi
+          echo "Zip file: $zipfile"
+          rm -rf src
           mkdir -p src
-          unzip -q -o scroll-android.zip -d src
-          root=$(dirname "$(find src -maxdepth 3 -name settings.gradle | head -n 1)")
+          unzip -q -o "$zipfile" -d src
+          settings=$(find src -maxdepth 4 -name settings.gradle | head -n 1)
+          if [ -z "$settings" ]; then
+            echo "ERROR: settings.gradle was not found inside $zipfile"
+            find src -maxdepth 3 | head -50
+            exit 1
+          fi
+          root=$(dirname "$settings")
           echo "Project root: $root"
           if [ "$root" != "src" ]; then
             cp -a "$root"/. src/
